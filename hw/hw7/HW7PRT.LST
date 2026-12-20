@@ -1,0 +1,363 @@
+Microsoft (R) Macro Assembler Version 5.00                  12/18/26 16:18:03
+                                                             Page     1-1
+
+
+				;==============================================
+				=========== 
+				; hw7prt.asm  --  作业七：输出模块 
+				;   CODE  段（与主模块同名，链接后�
+				��并）：PRTCAL 
+				;   CODE2 段（独立）：PNUM16 / PNUM2 
+				;   所以 PRTCAL 调 PNUM16 是"远调用"(9A)
+				，会改变 CS； 
+				;   而主模块调 PRTCAL 是"近调用"(E8)�
+				�不改 CS。 
+				;==============================================
+				=========== 
+				INCLUDE hw7mac.inc 
+			     C	;==============================================
+				=========== 
+			     C	; hw7mac.inc  --  作业七用到的宏 
+			     C	;   宏和过程的区别：宏是"文本替换
+				"，汇编时把代码原样展开， 
+			     C	;   没有 CALL/RET 的开销，但每用一次
+				代码就多一份。 
+			     C	;==============================================
+				=========== 
+			     C	 
+			     C	; 输出以 '$' 结尾的字符串 
+			     C	PRINTSTR MACRO MSG 
+			     C	         MOV  DX, OFFSET MSG 
+			     C	         MOV  AH, 09H 
+			     C	         INT  21H 
+			     C	         ENDM 
+			     C	 
+			     C	; 输出回车换行（CRLF 由包含本文件�
+				��模块提供） 
+			     C	NEWLINE  MACRO 
+			     C	         MOV  DX, OFFSET CRLF 
+			     C	         MOV  AH, 09H 
+			     C	         INT  21H 
+			     C	         ENDM 
+			     C	 
+			     C	; 保护/恢复四个通用寄存器 
+			     C	PUSHALL  MACRO 
+			     C	         PUSH AX 
+			     C	         PUSH BX 
+			     C	         PUSH CX 
+			     C	         PUSH DX 
+			     C	         ENDM 
+			     C	 
+			     C	POPALL   MACRO 
+			     C	         POP  DX 
+			     C	         POP  CX 
+			     C	         POP  BX 
+			     C	         POP  AX 
+			     C	         ENDM 
+				 
+				 
+Microsoft (R) Macro Assembler Version 5.00                  12/18/26 16:18:03
+                                                             Page     1-2
+
+
+				        EXTRN CRLF:BYTE 
+				        EXTRN WKCORE:NEAR, DAYSIN:NEAR 
+				        PUBLIC PRTCAL, PNUM16, PNUM2 
+				 
+ 0000				DATA    SEGMENT PUBLIC 'DATA' 
+ 0000  20 20 24			SP2     DB '  $' 
+ 0003  20 20 20 24		SP3     DB '   $' 
+ 0007  53 75 20 4D 6F 20 54	WEEK    DB 'Su Mo Tu We Th Fr Sa', 0DH, 0AH, '$
+				' 
+       75 20 57 65 20 54 68	
+       20 46 72 20 53 61 0D	
+       0A 24			
+ 001E  4A 61 6E 75 61 72 79	MONTHS  DB 'January  $' 
+       20 20 24			
+ 0028  46 65 62 72 75 61 72	        DB 'February $' 
+       79 20 24			
+ 0032  4D 61 72 63 68 20 20	        DB 'March    $' 
+       20 20 24			
+ 003C  41 70 72 69 6C 20 20	        DB 'April    $' 
+       20 20 24			
+ 0046  4D 61 79 20 20 20 20	        DB 'May      $' 
+       20 20 24			
+ 0050  4A 75 6E 65 20 20 20	        DB 'June     $' 
+       20 20 24			
+ 005A  4A 75 6C 79 20 20 20	        DB 'July     $' 
+       20 20 24			
+ 0064  41 75 67 75 73 74 20	        DB 'August   $' 
+       20 20 24			
+ 006E  53 65 70 74 65 6D 62	        DB 'September$' 
+       65 72 24			
+ 0078  4F 63 74 6F 62 65 72	        DB 'October  $' 
+       20 20 24			
+ 0082  4E 6F 76 65 6D 62 65	        DB 'November $' 
+       72 20 24			
+ 008C  44 65 63 65 6D 62 65	        DB 'December $' 
+       72 20 24			
+ 0096				DATA    ENDS 
+				 
+				;----------------------------------------------
+				----------- 
+				; CODE2：独立的代码段，只放输出数�
+				��的小过程 
+				;----------------------------------------------
+				----------- 
+ 0000				CODE2   SEGMENT PUBLIC 'CODE2' 
+				        ASSUME CS:CODE2, DS:DATA 
+				 
+				; PNUM16：输出 AX 的十进制 
+ 0000				PNUM16  PROC FAR 
+				        PUSHALL 
+ 0000  50                    1	         PUSH AX 
+ 0001  53                    1	         PUSH BX 
+ 0002  51                    1	         PUSH CX 
+ 0003  52                    1	         PUSH DX 
+Microsoft (R) Macro Assembler Version 5.00                  12/18/26 16:18:03
+                                                             Page     1-3
+
+
+ 0004  56			        PUSH  SI 
+ 0005  BE 0000			        MOV   SI, 0 
+ 0008  BB 000A			        MOV   BX, 10 
+ 000B  33 D2			N1:     XOR   DX, DX 
+ 000D  F7 F3			        DIV   BX 
+ 000F  52			        PUSH  DX 
+ 0010  46			        INC   SI 
+ 0011  3D 0000			        CMP   AX, 0 
+ 0014  75 F5			        JNE   N1 
+ 0016  5A			N2:     POP   DX 
+ 0017  80 C2 30			        ADD   DL, '0' 
+ 001A  B4 02			        MOV   AH, 02H 
+ 001C  CD 21			        INT   21H 
+ 001E  4E			        DEC   SI 
+ 001F  75 F5			        JNZ   N2 
+ 0021  5E			        POP   SI 
+				        POPALL 
+ 0022  5A                    1	         POP  DX 
+ 0023  59                    1	         POP  CX 
+ 0024  5B                    1	         POP  BX 
+ 0025  58                    1	         POP  AX 
+ 0026  CB			        RET 
+ 0027				PNUM16  ENDP 
+				 
+				; PNUM2：输出 AX，宽度 2（个位数前�
+				�补空格） 
+ 0027				PNUM2   PROC FAR 
+ 0027  53			        PUSH  BX 
+ 0028  52			        PUSH  DX 
+ 0029  8B D8			        MOV   BX, AX 
+ 002B  3D 000A			        CMP   AX, 10 
+ 002E  73 06			        JAE   P2A 
+ 0030  B2 20			        MOV   DL, ' ' 
+ 0032  B4 02			        MOV   AH, 02H 
+ 0034  CD 21			        INT   21H 
+ 0036  8B C3			P2A:    MOV   AX, BX 
+ 0038  9A 0000 ---- R		        CALL  PNUM16 
+ 003D  5A			        POP   DX 
+ 003E  5B			        POP   BX 
+ 003F  CB			        RET 
+ 0040				PNUM2   ENDP 
+				 
+ 0040				CODE2   ENDS 
+				 
+				;----------------------------------------------
+				----------- 
+				; CODE：与主模块合并的代码段 
+				;----------------------------------------------
+				----------- 
+ 0000				CODE    SEGMENT PUBLIC 'CODE' 
+				        ASSUME CS:CODE, DS:DATA 
+				 
+				;-------------------------------- 
+				; PRTCAL：打印整张月历 
+Microsoft (R) Macro Assembler Version 5.00                  12/18/26 16:18:03
+                                                             Page     1-4
+
+
+				;   入口 BX = 年，CX = 月 
+				;-------------------------------- 
+ 0000				PRTCAL  PROC NEAR 
+ 0000  55			        PUSH  BP 
+				        PUSHALL 
+ 0001  50                    1	         PUSH AX 
+ 0002  53                    1	         PUSH BX 
+ 0003  51                    1	         PUSH CX 
+ 0004  52                    1	         PUSH DX 
+ 0005  56			        PUSH  SI 
+ 0006  57			        PUSH  DI 
+ 0007  8B F3			        MOV   SI, BX            ; SI = 年 
+ 0009  8B F9			        MOV   DI, CX            ; DI = 月 
+				 
+ 000B  8B DE			        MOV   BX, SI            ; 算 1 号是�
+				��期几 
+ 000D  8B CF			        MOV   CX, DI 
+ 000F  E8 0000 E		        CALL  WKCORE 
+ 0012  8B E8			        MOV   BP, AX            ; BP 暂存起�
+				��星期 
+				 
+ 0014  8B C6			        MOV   AX, SI            ; 求本月天�
+				�� 
+ 0016  8B D7			        MOV   DX, DI 
+ 0018  E8 0000 E		        CALL  DAYSIN 
+ 001B  50			        PUSH  AX                ; 栈上暂存�
+				��月天数 
+				 
+				        NEWLINE 
+ 001C  BA 0000 E             1	         MOV  DX, OFFSET CRLF 
+ 001F  B4 09                 1	         MOV  AH, 09H 
+ 0021  CD 21                 1	         INT  21H 
+ 0023  8B C6			        MOV   AX, SI            ; 年份 
+ 0025  9A 0000 ---- R		        CALL  PNUM16 
+				        PRINTSTR SP2 
+ 002A  BA 0000 R             1	         MOV  DX, OFFSET SP2 
+ 002D  B4 09                 1	         MOV  AH, 09H 
+ 002F  CD 21                 1	         INT  21H 
+ 0031  8B C7			        MOV   AX, DI            ; 月份名 
+ 0033  48			        DEC   AX 
+ 0034  BB 000A			        MOV   BX, 10 
+ 0037  F7 E3			        MUL   BX 
+ 0039  BB 001E R		        MOV   BX, OFFSET MONTHS 
+ 003C  03 D8			        ADD   BX, AX 
+ 003E  8B D3			        MOV   DX, BX 
+ 0040  B4 09			        MOV   AH, 09H 
+ 0042  CD 21			        INT   21H 
+				        NEWLINE 
+ 0044  BA 0000 E             1	         MOV  DX, OFFSET CRLF 
+ 0047  B4 09                 1	         MOV  AH, 09H 
+ 0049  CD 21                 1	         INT  21H 
+				        PRINTSTR WEEK 
+ 004B  BA 0007 R             1	         MOV  DX, OFFSET WEEK 
+ 004E  B4 09                 1	         MOV  AH, 09H 
+Microsoft (R) Macro Assembler Version 5.00                  12/18/26 16:18:03
+                                                             Page     1-5
+
+
+ 0050  CD 21                 1	         INT  21H 
+				 
+ 0052  8B DD			        MOV   BX, BP            ; 补 1 号前�
+				��的空格 
+ 0054  83 FB 00			BLLP:   CMP   BX, 0 
+ 0057  74 0C			        JE    BLD 
+ 0059  53			        PUSH  BX 
+				        PRINTSTR SP3 
+ 005A  BA 0003 R             1	         MOV  DX, OFFSET SP3 
+ 005D  B4 09                 1	         MOV  AH, 09H 
+ 005F  CD 21                 1	         INT  21H 
+ 0061  5B			        POP   BX 
+ 0062  4B			        DEC   BX 
+ 0063  EB EF			        JMP   BLLP 
+ 0065  59			BLD:    POP   CX                ; CX = 本月�
+				�数 
+ 0066  BE 0001			        MOV   SI, 1             ; SI = 日 
+ 0069  8B FD			        MOV   DI, BP            ; DI = 当前�
+				� 
+				 
+ 006B  8B C6			DAYLP:  MOV   AX, SI 
+ 006D  9A 0027 ---- R		        CALL  PNUM2 
+ 0072  B2 20			        MOV   DL, ' ' 
+ 0074  B4 02			        MOV   AH, 02H 
+ 0076  CD 21			        INT   21H 
+ 0078  47			        INC   DI 
+ 0079  83 FF 07			        CMP   DI, 7 
+ 007C  75 09			        JNE   DNEXT 
+				        NEWLINE 
+ 007E  BA 0000 E             1	         MOV  DX, OFFSET CRLF 
+ 0081  B4 09                 1	         MOV  AH, 09H 
+ 0083  CD 21                 1	         INT  21H 
+ 0085  33 FF			        XOR   DI, DI 
+ 0087  46			DNEXT:  INC   SI 
+ 0088  3B F1			        CMP   SI, CX 
+ 008A  76 DF			        JBE   DAYLP 
+				 
+ 008C  83 FF 00			        CMP   DI, 0 
+ 008F  74 07			        JE    PDONE 
+				        NEWLINE 
+ 0091  BA 0000 E             1	         MOV  DX, OFFSET CRLF 
+ 0094  B4 09                 1	         MOV  AH, 09H 
+ 0096  CD 21                 1	         INT  21H 
+ 0098  5F			PDONE:  POP   DI 
+ 0099  5E			        POP   SI 
+				        POPALL 
+ 009A  5A                    1	         POP  DX 
+ 009B  59                    1	         POP  CX 
+ 009C  5B                    1	         POP  BX 
+ 009D  58                    1	         POP  AX 
+ 009E  5D			        POP   BP 
+ 009F  C3			        RET 
+ 00A0				PRTCAL  ENDP 
+				 
+Microsoft (R) Macro Assembler Version 5.00                  12/18/26 16:18:03
+                                                             Page     1-6
+
+
+ 00A0				CODE    ENDS 
+				        END 
+
+Microsoft (R) Macro Assembler Version 5.00                  12/18/26 16:18:03
+                                                             Symbols-1
+
+
+Macros:
+
+		N a m e			Lines
+
+NEWLINE  . . . . . . . . . . . .  	   3
+POPALL . . . . . . . . . . . . .  	   4
+PRINTSTR . . . . . . . . . . . .  	   3
+PUSHALL  . . . . . . . . . . . .  	   4
+
+Segments and Groups:
+
+                N a m e         	Length	 Align	Combine Class
+
+CODE . . . . . . . . . . . . . .  	00A0	PARA	PUBLIC	'CODE'
+CODE2  . . . . . . . . . . . . .  	0040	PARA	PUBLIC	'CODE2'
+DATA . . . . . . . . . . . . . .  	0096	PARA	PUBLIC	'DATA'
+
+Symbols:            
+
+                N a m e         	Type	 Value	 Attr
+
+BLD  . . . . . . . . . . . . . .  	L NEAR	0065	CODE
+BLLP . . . . . . . . . . . . . .  	L NEAR	0054	CODE
+
+CRLF . . . . . . . . . . . . . .  	V BYTE	0000		External
+
+DAYLP  . . . . . . . . . . . . .  	L NEAR	006B	CODE
+DAYSIN . . . . . . . . . . . . .  	L NEAR	0000		External
+DNEXT  . . . . . . . . . . . . .  	L NEAR	0087	CODE
+
+MONTHS . . . . . . . . . . . . .  	L BYTE	001E	DATA
+
+N1 . . . . . . . . . . . . . . .  	L NEAR	000B	CODE2
+N2 . . . . . . . . . . . . . . .  	L NEAR	0016	CODE2
+
+P2A  . . . . . . . . . . . . . .  	L NEAR	0036	CODE2
+PDONE  . . . . . . . . . . . . .  	L NEAR	0098	CODE
+PNUM16 . . . . . . . . . . . . .  	F PROC	0000	CODE2	Global	Length = 0027
+PNUM2  . . . . . . . . . . . . .  	F PROC	0027	CODE2	Global	Length = 0019
+PRTCAL . . . . . . . . . . . . .  	N PROC	0000	CODE	Global	Length = 00A0
+
+SP2  . . . . . . . . . . . . . .  	L BYTE	0000	DATA
+SP3  . . . . . . . . . . . . . .  	L BYTE	0003	DATA
+
+WEEK . . . . . . . . . . . . . .  	L BYTE	0007	DATA
+WKCORE . . . . . . . . . . . . .  	L NEAR	0000		External
+
+@FILENAME  . . . . . . . . . . .  	TEXT  hw7prt		
+
+Microsoft (R) Macro Assembler Version 5.00                  12/18/26 16:18:03
+                                                             Symbols-2
+
+
+
+    195 Source  Lines
+    233 Total   Lines
+     27 Symbols
+
+  51222 + 448954 Bytes symbol space free
+
+      0 Warning Errors
+      0 Severe  Errors
